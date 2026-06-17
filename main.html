@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Приглашение на свидание</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Quicksand:wght@500;600;700&display=swap');
+
+  :root{
+    --bg:#fdf1f1;
+    --card:#ffffff;
+    --ink:#3b2430;
+    --muted:#9c7e8b;
+    --accent:#e14b72;
+    --accent-dark:#c73962;
+    --line:#f2dee2;
+    --heart:#f2879d;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:var(--bg);
+    font-family:'Quicksand',sans-serif;
+    color:var(--ink);
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  .blob{position:fixed;border-radius:50%;filter:blur(70px);opacity:.55;z-index:0;pointer-events:none;}
+  .blob1{width:340px;height:340px;background:#fbd3da;top:-120px;left:-120px;}
+  .blob2{width:380px;height:380px;background:#ffe3d6;bottom:-140px;right:-110px;}
+
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:5;
+    text-align:center;
+    padding:12px 16px;
+    font-size:18px;
+    color:#e14b72;
+    background:rgba(255,255,255,.65);
+    backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);
+  }
+
+  .stage{
+    position:relative;
+    z-index:1;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:70px 18px 90px;
+  }
+
+  .card{
+    position:relative;
+    width:min(380px,100%);
+    background:var(--card);
+    border-radius:28px;
+    padding:36px 28px 32px;
+    box-shadow:0 24px 60px -18px rgba(220,80,120,.35);
+    overflow:hidden; /* keeps the dodging button visually clipped to the card */
+    min-height:360px;
+  }
+
+  .step{display:none;text-align:center;}
+  .step.active{display:block;animation:popIn .35s ease;}
+
+  @keyframes popIn{
+    from{opacity:0;transform:translateY(10px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+
+  .illustration{display:flex;justify-content:center;margin-bottom:6px;}
+
+  h1.question{
+    font-family:'Caveat',cursive;
+    font-weight:700;
+    font-size:30px;
+    margin:6px 0 26px;
+    line-height:1.15;
+    color:var(--ink);
+  }
+
+  .subtitle{font-size:13.5px;color:var(--muted);margin:-18px 0 22px;}
+
+  /* NOTE: no position:relative here on purpose — the "Нет" button must be
+     positioned relative to .card (the nearest positioned ancestor),
+     so its bounds always match the bounds .card actually clips to. */
+  .choice-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:54px;
+  }
+
+  button{font-family:'Quicksand',sans-serif;border:none;cursor:pointer;}
+  button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+
+  .btn-yes, .btn-date{
+    background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+    color:#fff;
+    font-weight:700;
+    font-size:16px;
+    padding:13px 34px;
+    border-radius:30px;
+    transition:transform .15s ease, opacity .2s ease;
+    position:relative;
+    z-index:2;
+  }
+  .btn-yes:hover, .btn-date:not(:disabled):hover{transform:translateY(-2px) scale(1.03);}
+
+  .btn-date:disabled{opacity:.4;cursor:not-allowed;}
+
+  .btn-no{
+    position:absolute;
+    background:transparent;
+    color:var(--muted);
+    font-weight:600;
+    font-size:14.5px;
+    padding:10px 18px;
+    border-radius:24px;
+    border:1.5px solid var(--line);
+    transition:left .22s ease, top .22s ease, transform .22s ease, color .2s ease, border-color .2s ease;
+    white-space:nowrap;
+    z-index:3;
+    /* left/top are always set from JS, relative to .card */
+  }
+  .btn-no.dodged{color:var(--accent-dark);border-color:var(--accent);}
+
+  .field-row{display:flex;gap:14px;margin-bottom:24px;}
+  .field{flex:1;text-align:left;}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  .field input{
+    width:100%;
+    font-family:'Quicksand',sans-serif;
+    font-size:14px;
+    padding:11px 12px;
+    border-radius:14px;
+    border:1.5px solid var(--line);
+    color:var(--ink);
+    background:#fffafb;
+  }
+  .field input:focus{outline:none;border-color:var(--accent);}
+
+  .food-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:6px;}
+  .food-card{
+    background:#fffafb;
+    border:1.5px solid var(--line);
+    border-radius:16px;
+    padding:13px 6px 11px;
+    text-align:center;
+    transition:border-color .15s ease, transform .15s ease, background .15s ease;
+  }
+  .food-card .emoji{font-size:24px;display:block;margin-bottom:5px;}
+  .food-card .label{font-size:11.5px;font-weight:600;color:var(--ink);line-height:1.2;}
+  .food-card:hover{transform:translateY(-2px);border-color:var(--accent);}
+  .food-card.selected{border-color:var(--accent-dark);background:#fff0f3;}
+
+  .custom-food{
+    display:none;
+    text-align:left;
+    margin-top:14px;
+    animation:popIn .25s ease;
+  }
+  .custom-food.show{display:block;}
+  .custom-food label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  .custom-food-row{display:flex;gap:10px;}
+  .custom-food input{
+    flex:1;
+    font-family:'Quicksand',sans-serif;
+    font-size:14px;
+    padding:11px 12px;
+    border-radius:14px;
+    border:1.5px solid var(--line);
+    color:var(--ink);
+    background:#fffafb;
+  }
+  .custom-food input:focus{outline:none;border-color:var(--accent);}
+  .btn-custom-go{
+    background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+    color:#fff;
+    font-weight:700;
+    font-size:14px;
+    padding:0 18px;
+    border-radius:14px;
+    white-space:nowrap;
+    transition:transform .15s ease, opacity .2s ease;
+  }
+  .btn-custom-go:disabled{opacity:.4;cursor:not-allowed;}
+  .btn-custom-go:not(:disabled):hover{transform:translateY(-2px) scale(1.03);}
+
+  /* ---- Celebration mascot (replaces the food picture) ---- */
+  .celebration-wrap{position:relative;width:140px;height:140px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;}
+  .celebration-ring{position:absolute;inset:0;animation:spinRing 8s linear infinite;}
+  .orbit-item{
+    position:absolute;
+    top:50%;left:50%;
+    font-size:18px;
+    transform:rotate(calc(var(--i) * 60deg)) translateX(60px) rotate(calc(var(--i) * -60deg));
+  }
+  @keyframes spinRing{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+
+  .mascot{position:relative;z-index:2;animation:mascotBounce 1s ease-in-out infinite;}
+  .mascot .ear-left{transform-origin:58px 30px;animation:wiggleL 1.6s ease-in-out infinite;}
+  .mascot .ear-right{transform-origin:72px 28px;animation:wiggleR 1.6s ease-in-out infinite;}
+  .mascot .arm-left{transform-origin:22px 65px;animation:waveL .8s ease-in-out infinite;}
+  .mascot .arm-right{transform-origin:108px 65px;animation:waveR .8s ease-in-out infinite;}
+  @keyframes mascotBounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+  @keyframes wiggleL{0%,100%{transform:rotate(0deg);}50%{transform:rotate(-8deg);}}
+  @keyframes wiggleR{0%,100%{transform:rotate(0deg);}50%{transform:rotate(8deg);}}
+  @keyframes waveL{0%,100%{transform:rotate(0deg);}50%{transform:rotate(18deg);}}
+  @keyframes waveR{0%,100%{transform:rotate(0deg);}50%{transform:rotate(-18deg);}}
+
+  .final-title{font-weight:700;color:var(--accent-dark);font-size:17px;margin:6px 0 14px;}
+
+  .summary-box{
+    background:linear-gradient(135deg,#fff0f3,#ffeef5);
+    border:1.5px solid var(--line);
+    border-radius:18px;
+    padding:16px 18px;
+    margin-top:14px;
+    text-align:left;
+  }
+  .summary-box h3{
+    font-size:13px;
+    font-weight:700;
+    color:var(--muted);
+    margin:0 0 10px;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+  }
+  .summary-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .summary-row:last-child{margin-bottom:0;}
+  .summary-icon{font-size:18px;width:24px;text-align:center;}
+  .summary-text{font-size:13.5px;font-weight:600;color:var(--ink);}
+
+  .signature{
+    position:fixed;
+    bottom:18px;left:0;right:0;
+    text-align:center;
+    z-index:5;
+    font-family:'Caveat',cursive;
+    font-size:26px;
+    letter-spacing:.5px;
+    color:#c41644;
+  }
+
+  .heart-fall{
+    position:fixed;
+    top:-40px;
+    font-size:22px;
+    color:var(--heart);
+    z-index:4;
+    pointer-events:none;
+    animation:fall linear forwards;
+  }
+  @keyframes fall{
+    to{transform:translateY(115vh) rotate(40deg);opacity:.2;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .step.active{animation:none;}
+    .heart-fall{animation-duration:6s !important;}
+    .celebration-ring{animation:none;}
+    .mascot, .mascot *{animation:none !important;}
+  }
+
+  @media (max-width:380px){
+    .card{padding:30px 20px 26px;}
+    h1.question{font-size:26px;}
+  }
+</style>
+</head>
+<body>
+
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+
+  <div class="topbar"><b>Приглашение на свидание!</b> 💌</div>
+
+  <div class="stage">
+    <div class="card" id="card">
+
+      <!-- STEP 1 -->
+      <div class="step active" data-step="1">
+        <div class="illustration">
+          <svg viewBox="0 0 220 110" width="190" height="95" xmlns="http://www.w3.org/2000/svg">
+            <g>
+              <circle cx="55" cy="58" r="36" fill="#ffe8d6" stroke="#3b2430" stroke-width="3"/>
+              <path d="M31 36 L21 12 L46 29 Z" fill="#ffe8d6" stroke="#3b2430" stroke-width="3"/>
+              <path d="M79 36 L91 12 L65 29 Z" fill="#ffe8d6" stroke="#3b2430" stroke-width="3"/>
+              <path d="M41 56 q6 6 12 0" stroke="#3b2430" stroke-width="3" stroke-linecap="round" fill="none"/>
+              <path d="M67 56 q6 6 12 0" stroke="#3b2430" stroke-width="3" stroke-linecap="round" fill="none"/>
+              <path d="M49 76 q6 6 12 0" stroke="#3b2430" stroke-width="3" stroke-linecap="round" fill="none"/>
+            </g>
+            <g transform="translate(98,48)">
+              <line x1="10" y1="22" x2="10" y2="52" stroke="#3b2430" stroke-width="3"/>
+              <circle cx="10" cy="10" r="10" fill="#e14b72" stroke="#3b2430" stroke-width="2.5"/>
+              <circle cx="4" cy="6" r="6" fill="#f2879d" stroke="#3b2430" stroke-width="2"/>
+            </g>
+            <g>
+              <circle cx="165" cy="58" r="36" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+              <path d="M141 36 L131 12 L156 29 Z" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+              <path d="M189 36 L201 12 L175 29 Z" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+              <path d="M151 56 q6 6 12 0" stroke="#3b2430" stroke-width="3" stroke-linecap="round" fill="none"/>
+              <path d="M177 56 q6 6 12 0" stroke="#3b2430" stroke-width="3" stroke-linecap="round" fill="none"/>
+              <path d="M159 76 q6 6 12 0" stroke="#3b2430" stroke-width="3" stroke-linecap="round" fill="none"/>
+            </g>
+          </svg>
+        </div>
+        <h1 class="question">Ты пойдешь со мной на свидание?</h1>
+        <div class="choice-row" id="choiceRow">
+          <button class="btn-yes" id="btnYes">Да 💗</button>
+          <button class="btn-no" id="btnNo">Нет</button>
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="step" data-step="2">
+        <div class="illustration">
+          <svg viewBox="0 0 140 150" width="115" height="124" xmlns="http://www.w3.org/2000/svg">
+            <line x1="95" y1="60" x2="80" y2="108" stroke="#3b2430" stroke-width="2.5"/>
+            <path d="M95 20 C80 0 55 15 60 35 C63 50 80 60 95 75 C110 60 127 50 130 35 C135 15 110 0 95 20 Z" fill="#e14b72" stroke="#3b2430" stroke-width="3"/>
+            <ellipse cx="55" cy="115" rx="32" ry="27" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <circle cx="50" cy="85" r="22" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <path d="M35 70 C30 45 38 35 45 50" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <path d="M58 68 C62 42 56 32 50 48" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <circle cx="43" cy="86" r="2.4" fill="#3b2430"/>
+            <circle cx="57" cy="86" r="2.4" fill="#3b2430"/>
+            <path d="M46 94 q4 4 8 0" stroke="#3b2430" stroke-width="2" stroke-linecap="round" fill="none"/>
+            <path d="M70 105 C82 100 88 90 80 108" fill="none" stroke="#3b2430" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1 class="question" style="margin-bottom:18px;">И так... Когда ты свободна?</h1>
+        <div class="field-row">
+          <div class="field">
+            <label for="dateInput">Дата</label>
+            <input type="date" id="dateInput">
+          </div>
+          <div class="field">
+            <label for="timeInput">Время</label>
+            <input type="time" id="timeInput">
+          </div>
+        </div>
+        <button class="btn-date" id="btnDate" disabled>Выбери дату и время 💗</button>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="step" data-step="3">
+        <h1 class="question" style="margin-bottom:2px;">Что ты хочешь?</h1>
+        <p class="subtitle">Выбери что тебе в кайф</p>
+        <div class="food-grid" id="foodGrid">
+          <button class="food-card" data-food="🍕 Пицца"><span class="emoji">🍕</span><span class="label">Пицца</span></button>
+          <button class="food-card" data-food="🍣 Суши"><span class="emoji">🍣</span><span class="label">Суши</span></button>
+          <button class="food-card" data-food="🍔 Бургер"><span class="emoji">🍔</span><span class="label">Бургер</span></button>
+          <button class="food-card" data-food="🍝 Паста"><span class="emoji">🍝</span><span class="label">Паста</span></button>
+          <button class="food-card" data-food="🍜 Ролтон"><span class="emoji">🍜</span><span class="label">Ролтон</span></button>
+          <button class="food-card" data-food="🍲 Рамен"><span class="emoji">🍲</span><span class="label">Рамен</span></button>
+          <button class="food-card" data-food="🥘 Национальная"><span class="emoji">🥘</span><span class="label">Национальная</span></button>
+          <button class="food-card" data-food="🍰 Десерт"><span class="emoji">🍰</span><span class="label">Десерт</span></button>
+          <button class="food-card" id="otherFoodCard"><span class="emoji">✏️</span><span class="label">Другое</span></button>
+        </div>
+        <div class="custom-food" id="customFoodWrap">
+          <label for="customFoodInput">Напиши, чего хочешь</label>
+          <div class="custom-food-row">
+            <input type="text" id="customFoodInput" placeholder="Например: манты...">
+            <button class="btn-custom-go" id="btnCustomGo" disabled>Готово</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 4 — Final -->
+      <div class="step" data-step="4">
+        <div class="celebration-wrap">
+          <div class="celebration-ring">
+            <span class="orbit-item" style="--i:0">✨</span>
+            <span class="orbit-item" style="--i:1">💕</span>
+            <span class="orbit-item" style="--i:2">✨</span>
+            <span class="orbit-item" style="--i:3">💗</span>
+            <span class="orbit-item" style="--i:4">✨</span>
+            <span class="orbit-item" style="--i:5">💕</span>
+          </div>
+          <!-- custom hand-drawn cheering mascot, replaces the food picture -->
+          <svg class="mascot" viewBox="0 0 140 140" width="118" height="118" xmlns="http://www.w3.org/2000/svg">
+            <path class="ear-left" d="M45 55 C38 25 48 12 58 30" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <path class="ear-right" d="M85 53 C92 23 82 10 72 28" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <path class="arm-left" d="M40 95 C25 90 18 78 22 65" fill="none" stroke="#3b2430" stroke-width="3" stroke-linecap="round"/>
+            <path class="arm-right" d="M90 95 C105 90 112 78 108 65" fill="none" stroke="#3b2430" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="65" cy="112" rx="26" ry="20" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <circle cx="65" cy="70" r="30" fill="#ffffff" stroke="#3b2430" stroke-width="3"/>
+            <circle cx="50" cy="78" r="5" fill="#ffc2d1" opacity=".8"/>
+            <circle cx="80" cy="78" r="5" fill="#ffc2d1" opacity=".8"/>
+            <path d="M52 68 q5 -6 10 0" stroke="#3b2430" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M68 68 q5 -6 10 0" stroke="#3b2430" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M58 84 q7 7 14 0" stroke="#3b2430" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="final-title">Рад, что ты согласилась! 💖</p>
+
+        <div class="summary-box">
+          <h3>📋 Наше свидание</h3>
+          <div class="summary-row">
+            <span class="summary-icon">📅</span>
+            <span class="summary-text" id="summaryDate">—</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-icon">🕐</span>
+            <span class="summary-text" id="summaryTime">—</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-icon" id="summaryFoodIcon">🍽️</span>
+            <span class="summary-text" id="summaryFood">—</span>
+          </div>
+          <div class="summary-row" style="margin-top:6px;padding-top:10px;border-top:1px solid var(--line);">
+            <span class="summary-icon">💌</span>
+            <span class="summary-text" style="color:var(--accent-dark);">Я приеду за тобой вовремя!</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="signature">✿ С уважением Даврон ✿</div>
+
+<script>
+  const steps = document.querySelectorAll('.step');
+  function goToStep(n){
+    steps.forEach(s => s.classList.toggle('active', s.dataset.step === String(n)));
+  }
+
+  const card = document.getElementById('card');
+  const btnNo = document.getElementById('btnNo');
+  const btnYes = document.getElementById('btnYes');
+
+  // ---------------------------------------------------------------------
+  // STEP 1 — the "Нет" button: always bounded inside .card, never escapes
+  // ---------------------------------------------------------------------
+  const noTexts = ["Нет","Точно?","Подумай ещё","Не уйдёшь 😏","Почти...","😅","💋","Ну пожалуйста","Я не сдамся","Ты уверена?"];
+  let noIndex = 0;
+  let isDodging = false;
+
+  function isStep1Active(){
+    return document.querySelector('.step[data-step="1"]').classList.contains('active');
+  }
+
+  // Places the button just to the right of "Да" the first time it appears.
+  function placeInitialNo(){
+    const cardRect = card.getBoundingClientRect();
+    const yesRect = btnYes.getBoundingClientRect();
+    const left = (yesRect.right - cardRect.left) + 14;
+    const top = (yesRect.top - cardRect.top) + (yesRect.height - btnNo.offsetHeight) / 2;
+    btnNo.style.left = Math.min(left, card.offsetWidth - btnNo.offsetWidth - 16) + 'px';
+    btnNo.style.top = top + 'px';
+  }
+
+  function dodge(){
+    if(isDodging) return;
+    isDodging = true;
+
+    // Bounds are computed strictly from .card itself, which is also the
+    // element that clips overflow — so the button can never land outside
+    // the visible card and "disappear".
+    const padding = 16;
+    const maxLeft = card.offsetWidth - btnNo.offsetWidth - padding;
+    const maxTop = card.offsetHeight - btnNo.offsetHeight - padding;
+
+    const left = Math.min(maxLeft, Math.max(padding, Math.floor(Math.random() * maxLeft)));
+    const top = Math.min(maxTop, Math.max(padding, Math.floor(Math.random() * maxTop)));
+    const wiggle = (Math.random() * 14 - 7).toFixed(1);
+
+    btnNo.style.left = left + 'px';
+    btnNo.style.top = top + 'px';
+    btnNo.style.transform = `rotate(${wiggle}deg)`;
+
+    noIndex = (noIndex + 1) % noTexts.length;
+    btnNo.textContent = noTexts[noIndex];
+    btnNo.classList.add('dodged');
+
+    setTimeout(() => { isDodging = false; }, 230);
+  }
+
+  function nearNo(x, y, radius){
+    const r = btnNo.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    return Math.hypot(x - cx, y - cy) < radius;
+  }
+
+  document.addEventListener('pointermove', (e) => {
+    if(isStep1Active() && nearNo(e.clientX, e.clientY, 85)) dodge();
+  });
+  btnNo.addEventListener('pointerenter', dodge);
+  btnNo.addEventListener('touchstart', (e) => { e.preventDefault(); dodge(); }, {passive:false});
+  btnNo.addEventListener('click', (e) => { e.preventDefault(); dodge(); });
+
+  window.addEventListener('resize', () => { if(isStep1Active()) placeInitialNo(); });
+
+  btnYes.addEventListener('click', () => goToStep(2));
+
+  // ---------------------------------------------------------------------
+  // STEP 2 — date & time
+  // ---------------------------------------------------------------------
+  const dateInput = document.getElementById('dateInput');
+  const timeInput = document.getElementById('timeInput');
+  const btnDate = document.getElementById('btnDate');
+
+  function checkFields(){
+    btnDate.disabled = !(dateInput.value && timeInput.value);
+  }
+  dateInput.addEventListener('input', checkFields);
+  timeInput.addEventListener('input', checkFields);
+  btnDate.addEventListener('click', () => { if(!btnDate.disabled) goToStep(3); });
+
+  // ---------------------------------------------------------------------
+  // STEP 3 — food choice (+ "Другое" custom option)
+  // ---------------------------------------------------------------------
+  let chosenFood = "💗 Сюрприз";
+  const customWrap = document.getElementById('customFoodWrap');
+  const customInput = document.getElementById('customFoodInput');
+  const btnCustomGo = document.getElementById('btnCustomGo');
+
+  document.querySelectorAll('.food-card').forEach(foodCard => {
+    foodCard.addEventListener('click', () => {
+      document.querySelectorAll('.food-card').forEach(c => c.classList.remove('selected'));
+      foodCard.classList.add('selected');
+
+      if(foodCard.id === 'otherFoodCard'){
+        customWrap.classList.add('show');
+        customInput.focus();
+        return;
+      }
+
+      customWrap.classList.remove('show');
+      chosenFood = foodCard.dataset.food;
+      setTimeout(() => finishAndShowResult(), 450);
+    });
+  });
+
+  customInput.addEventListener('input', () => {
+    btnCustomGo.disabled = customInput.value.trim().length === 0;
+  });
+
+  function confirmCustomFood(){
+    const text = customInput.value.trim();
+    if(!text) return;
+    chosenFood = "🍽️ " + text;
+    setTimeout(() => finishAndShowResult(), 250);
+  }
+  btnCustomGo.addEventListener('click', confirmCustomFood);
+  customInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter' && !btnCustomGo.disabled) confirmCustomFood();
+  });
+
+  // ---------------------------------------------------------------------
+  // STEP 4 — final screen + JSON persistence (window.storage)
+  // ---------------------------------------------------------------------
+  const monthsRu = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+  const STORAGE_KEY = 'date_invite_answer';
+
+  function formatRuDate(value){
+    if(!value) return "дата не указана";
+    const [y,m,d] = value.split('-').map(Number);
+    return `${d} ${monthsRu[m-1]} ${y} г.`;
+  }
+
+  function renderFinal(){
+    const firstSpace = chosenFood.indexOf(' ');
+    const foodEmoji = firstSpace > -1 ? chosenFood.slice(0, firstSpace) : '🍽️';
+    const foodName  = firstSpace > -1 ? chosenFood.slice(firstSpace + 1) : chosenFood;
+
+    document.getElementById('summaryDate').textContent = formatRuDate(dateInput.value);
+    document.getElementById('summaryTime').textContent = timeInput.value || "время не указано";
+    document.getElementById('summaryFood').textContent = foodName;
+    document.getElementById('summaryFoodIcon').textContent = foodEmoji;
+  }
+
+  // Saves the answer as a JSON object using the artifact's persistent
+  // storage, so it survives reloads and can be checked again later.
+  async function saveAnswerAsJSON(){
+    const payload = {
+      date: dateInput.value || null,
+      time: timeInput.value || null,
+      food: chosenFood,
+      savedAt: new Date().toISOString()
+    };
+    try{
+      if(window.storage){
+        await window.storage.set(STORAGE_KEY, JSON.stringify(payload), true);
+      }
+    }catch(err){
+      console.error('Saqlashda xatolik:', err);
+    }
+  }
+
+  async function loadSavedAnswer(){
+    try{
+      if(!window.storage) return null;
+      const res = await window.storage.get(STORAGE_KEY, true);
+      return res ? JSON.parse(res.value) : null;
+    }catch(err){
+      return null; // key doesn't exist yet — that's fine
+    }
+  }
+
+  function finishAndShowResult(){
+    goToStep(4);
+    renderFinal();
+    startHearts();
+    saveAnswerAsJSON();
+  }
+
+  // ---------------------------------------------------------------------
+  // Falling hearts on the final screen
+  // ---------------------------------------------------------------------
+  let heartsTimer = null;
+  function startHearts(){
+    if(heartsTimer) return;
+    heartsTimer = setInterval(() => {
+      const h = document.createElement('div');
+      h.className = 'heart-fall';
+      h.textContent = ['❤️','💗','💕'][Math.floor(Math.random()*3)];
+      h.style.left = Math.random()*100 + 'vw';
+      h.style.animationDuration = (3 + Math.random()*2.5) + 's';
+      h.style.fontSize = (16 + Math.random()*14) + 'px';
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 7000);
+    }, 350);
+  }
+
+  // ---------------------------------------------------------------------
+  // Init: place the "Нет" button, and check if there's already a saved
+  // answer (e.g. she already replied earlier) — if so, show it directly.
+  // ---------------------------------------------------------------------
+  window.addEventListener('load', async () => {
+    placeInitialNo();
+
+    const saved = await loadSavedAnswer();
+    if(saved && (saved.date || saved.food)){
+      dateInput.value = saved.date || '';
+      timeInput.value = saved.time || '';
+      chosenFood = saved.food || chosenFood;
+      goToStep(4);
+      renderFinal();
+      startHearts();
+    }
+  });
+</script>
+</body>
+</html>
